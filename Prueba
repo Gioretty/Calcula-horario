@@ -1,0 +1,105 @@
+import streamlit as st
+from datetime import timedelta
+
+def convertir_a_timedelta(hora_str):
+    try:
+        h, m = map(int, hora_str.split(':'))
+        if 0 <= h <= 23 and 0 <= m <= 59:
+            return timedelta(hours=h, minutes=m)
+        else:
+            return None
+    except:
+        return None
+
+def convertir_a_str(tiempo):
+    horas = tiempo.seconds // 3600
+    minutos = (tiempo.seconds % 3600) // 60
+    return f"{horas:02d}:{minutos:02d}"
+
+# Configuración de la página
+st.set_page_config(
+    page_title="Calculador Fonasa",
+    page_icon="⏰",
+    layout="centered"
+)
+
+# Título
+st.markdown("<h1 style='text-align: center;'>⏰ Calculador Medio Día Administrativo</h1>", unsafe_allow_html=True)
+st.markdown("<h4 style='text-align: center; color: #555;'>Fonasa - Región de Valparaíso</h4>", unsafe_allow_html=True)
+st.divider()
+
+# Formulario
+with st.form("calculadora_form"):
+    # Selecciones
+    tipo_func = st.selectbox("Tipo de funcionario", ["Oficina", "Sucursal"])
+    dia = st.selectbox("Día de la semana", ["Lunes a Jueves", "Viernes"])
+    tipo_medio = st.selectbox("Tipo de medio día", ["Tarde (no trabaja la tarde)", "Mañana (no trabaja la mañana)"])
+    
+    # Campo de hora adaptado
+    if tipo_medio == "Tarde (no trabaja la tarde)":
+        hora_ingresada = st.text_input("Ingresa hora de entrada (HH:MM)", placeholder="Ej: 07:30")
+    else:
+        hora_ingresada = st.text_input("Ingresa hora de salida deseada (HH:MM)", placeholder="Ej: 16:00")
+    
+    # Botón de envío
+    submit_btn = st.form_submit_button("CALCULAR HORARIO", use_container_width=True, type="primary")
+
+# Cálculo y resultado
+if submit_btn:
+    st.divider()
+    if not hora_ingresada:
+        st.error("⚠️ Por favor ingresa una hora en formato HH:MM")
+    else:
+        hora = convertir_a_timedelta(hora_ingresada)
+        if not hora:
+            st.error("⚠️ Formato de hora inválido. Usa HH:MM (ej: 08:15)")
+        else:
+            # Definir parámetros
+            duracion = timedelta(hours=4, minutes=15) if dia == "Lunes a Jueves" else timedelta(hours=3, minutes=45)
+            
+            if tipo_func == "Oficina":
+                tope_min_ent = timedelta(hours=7, minutes=0)
+                tope_max_ent = timedelta(hours=10, minutes=0)
+                tope_max_sal = timedelta(hours=19, minutes=0)
+            else:
+                tope_min_ent = timedelta(hours=8, minutes=0)
+                tope_max_ent = timedelta(hours=8, minutes=30)
+                tope_max_sal = timedelta(hours=17, minutes=30)
+            
+            # Cálculo para medio tarde
+            if tipo_medio == "Tarde (no trabaja la tarde)":
+                if hora < tope_min_ent:
+                    st.warning(f"Hora de entrada ajustada al tope mínimo: {convertir_a_str(tope_min_ent)}")
+                    hora_ajust = tope_min_ent
+                elif hora > tope_max_ent:
+                    st.warning(f"Hora de entrada ajustada al tope máximo: {convertir_a_str(tope_max_ent)}")
+                    hora_ajust = tope_max_ent
+                else:
+                    st.info(f"Hora de entrada registrada: {convertir_a_str(hora)}")
+                    hora_ajust = hora
+                st.success(f"✅ Hora de salida: {convertir_a_str(hora_ajust + duracion)}")
+            
+            # Cálculo para medio mañana
+            else:
+                if hora > tope_max_sal:
+                    st.warning(f"Hora de salida ajustada al tope máximo: {convertir_a_str(tope_max_sal)}")
+                    hora_sal_ajust = tope_max_sal
+                else:
+                    st.info(f"Hora de salida deseada: {convertir_a_str(hora)}")
+                    hora_sal_ajust = hora
+                
+                hora_ent_calc = hora_sal_ajust - duracion
+                if hora_ent_calc < tope_min_ent:
+                    st.warning(f"Hora de entrada calculada fuera de rango")
+                    st.success(f"✅ Hora de entrada ajustada: {convertir_a_str(tope_min_ent)}")
+                    st.success(f"✅ Hora de salida correspondiente: {convertir_a_str(tope_min_ent + duracion)}")
+                elif hora_ent_calc > tope_max_ent:
+                    st.warning(f"Hora de entrada calculada fuera de rango")
+                    st.success(f"✅ Hora de entrada ajustada: {convertir_a_str(tope_max_ent)}")
+                    st.success(f"✅ Hora de salida correspondiente: {convertir_a_str(tope_max_ent + duracion)}")
+                else:
+                    st.success(f"✅ Hora de entrada ajustada: {convertir_a_str(hora_ent_calc)}")
+
+# Pie de página
+st.divider()
+st.markdown("<p style='text-align: center; color: #888;'>Diseñado para uso interno de Fonasa</p>", unsafe_allow_html=True)
